@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>活動報告メーカー</title>
-<meta name="claude:search" content="文化祭実行委員会の各局や団体が活動報告書を作り、監査局へ提出するためのツール。項目を入れるとA4の報告書が組み上がり、提出した報告はすべて一覧に集まる。監査局は局ごとの提出状況や未提出の局をタイルで見て、日程順に並んだ報告をまとめて確認済みにし、全報告をまとめたWordや一覧のCSVを保存できる。黄色い帯と三角旗の文化祭らしい見た目。報告書ジェネレーターと提出受付箱を合わせたもの。">
+<meta name="claude:search" content="文化祭実行委員会の各局や団体が活動報告書を作り、監査局へ提出するためのツール。項目を入れるとA4の報告書が組み上がり、提出した報告はすべて一覧に集まる。提出ページと、監査局が使う一覧ページが別々のリンクで開く。監査局は団体ごとの提出状況や未提出の局を見て、日程順に並んだ報告をまとめて確認済みにし、全報告をまとめたWordや一覧のCSVを保存できる。紺色の帯と四角い部品でまとめた、役所の窓口のような落ち着いた見た目。報告書ジェネレーターと提出受付箱を合わせたもの。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Serif+JP:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#15122b);--panel:light-dark(#ffffff,#221d40);--soft:light-dark(#f6f3fc,#1b1735);
-  --ink:light-dark(#1e1b3a,#f2efff);--mute:light-dark(#5d5878,#b3acd6);--line:light-dark(#e6e1f2,#362f5e);
-  --band:#ffcd2e;--bandInk:#1e1b3a;--hot:#ff4f5e;--ok:light-dark(#0c8f69,#4fe0b0);--wait:#f59f00;--field:light-dark(#faf9fe,#15122b)}
+  --bg:light-dark(#f3f5f8,#0e1621);--panel:light-dark(#ffffff,#16202d);--soft:light-dark(#e9eef5,#1b2838);
+  --ink:light-dark(#1a1d23,#e8edf3);--mute:light-dark(#4b5563,#a7b2c0);--line:light-dark(#c9d0da,#2f3b4b);--pri:light-dark(#0b3d91,#8db4ff);--priInk:light-dark(#ffffff,#0e1621);
+  --band:#0b2e5c;--bandInk:#ffffff;--hot:light-dark(#c62828,#ff8a80);--ok:light-dark(#1b7a3d,#7fd9a0);--wait:light-dark(#a15c00,#ffc266);--field:light-dark(#ffffff,#0e1621)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;font-weight:500;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP","Hiragino Sans","Yu Gothic",system-ui,sans-serif;font-weight:400;overflow-x:clip}
 button,input,textarea,select{font:inherit;font-weight:500}
 [hidden]{display:none!important}
 /* band */
@@ -22,11 +22,11 @@ button,input,textarea,select{font:inherit;font-weight:500}
 .band-in{max-width:1240px;margin:auto;padding:22px 20px 26px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
 h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0;font-weight:900;letter-spacing:.02em}
 .band p{margin:6px 0 0;font-size:15px}
-.bunting{display:flex;height:22px;overflow:hidden;background:var(--band)}
-.bunting i{flex:1 0 34px;clip-path:polygon(0 0,100% 0,50% 100%);margin:0 2px}
-nav{display:flex;gap:6px;background:#1e1b3a14;padding:5px;border-radius:999px}
+nav{display:flex;gap:6px}
+nav a{background:#1e1b3a14}
 nav a{color:var(--bandInk);text-decoration:none;padding:9px 18px;border-radius:999px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;gap:8px}
 nav a[aria-current=page]{background:var(--bandInk);color:#fff}
+nav a[hidden]{display:none}
 nav b{background:var(--hot);color:#fff;border-radius:999px;font-size:12px;padding:0 8px;line-height:22px}
 /* common */
 main{max-width:1240px;margin:auto;padding:22px 20px 48px}
@@ -202,9 +202,7 @@ dialog::backdrop{background:#1e1b3acc}
   .band-in{padding:16px 14px 16px;gap:12px}
   h1{font-size:28px}
   .band p{font-size:13px}
-  .bunting{height:14px}
-  .bunting i{flex-basis:22px}
-  nav{width:100%;display:grid;grid-template-columns:1fr 1fr}
+  nav{width:100%;display:grid;grid-template-columns:1fr}
   nav a{justify-content:center;text-align:center;padding:6px 8px;font-size:14px;line-height:1.3;flex-wrap:wrap;gap:2px 6px}
   nav b{font-size:11px;line-height:18px}
   main{padding:14px 10px 32px}
@@ -252,22 +250,95 @@ dialog::backdrop{background:#1e1b3acc}
   .toast{bottom:96px}
 }
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+/* ---------- formal look: navy header, square corners, quiet colours ---------- */
+.gov{background:#06204a;color:#fff;font-size:13px;border-bottom:4px solid #2f6fd6}
+.gov-in{max-width:1240px;margin:auto;padding:6px 20px;letter-spacing:.04em}
+.band{border-bottom:1px solid #000}
+.band-in{padding:20px 20px 22px;align-items:center}
+h1{font-size:clamp(26px,3.4vw,36px);font-weight:700;letter-spacing:.04em;line-height:1.2}
+.band p{opacity:.9}
+.crumb{display:inline-block;margin:0 0 6px!important;font-size:13px;font-weight:700;border:1px solid #ffffff80;padding:1px 10px;letter-spacing:.06em}
+.crumb.admin{background:#fff;color:var(--band);border-color:#fff}
+nav a{background:transparent;border:1px solid #ffffffb0;border-radius:4px;color:#fff;font-weight:500}
+nav a:hover{background:#ffffff1a}
+:focus-visible{outline:3px solid #ffbf47;outline-offset:0;box-shadow:0 0 0 6px #0b0c0c}
+button{border-radius:4px;border:1px solid var(--line);font-weight:500;box-shadow:0 2px 0 var(--line)}
+button.main,button.ink{background:var(--pri);border-color:var(--pri);color:var(--priInk);box-shadow:0 2px 0 #021c45}
+button.main:hover,button.ink:hover{filter:brightness(1.12)}
+input,textarea,select{border-radius:4px;border:2px solid light-dark(#5f6b7a,#6f7c8c);background:var(--field)}
+input:focus,textarea:focus,select:focus{border-color:var(--ink);outline:3px solid #ffbf47;outline-offset:0}
+input.miss{border-color:var(--hot);border-width:3px}
+em{background:none;color:var(--hot);font-size:12px;border:1px solid var(--hot);border-radius:2px;padding:0 5px}
+.num{border-radius:2px;background:var(--pri);color:var(--priInk);font-weight:700;width:28px;height:28px}
+.steps{border:1px solid var(--line);background:var(--panel);padding:12px 16px}
+form{border-radius:4px;border:1px solid var(--line);box-shadow:0 1px 2px #0000000d}
+legend{font-weight:700;font-size:20px;border-bottom:2px solid var(--ink);width:100%;padding-bottom:6px}
+label span{font-weight:700}
+details.more{border-radius:4px;border:1px solid var(--line);background:var(--soft)}
+details.more>summary{font-weight:700}
+.picks button{border-radius:4px;box-shadow:none;background:var(--panel)}
+.picks button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--priInk)}
+.add{border-radius:4px;box-shadow:none}
+.go{border-top:1px solid var(--line)}
+button.big{border-radius:4px}
+.sent{border-radius:0;border-left:6px solid var(--mute);background:var(--panel);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sent::before{display:none}
+.sent.wait{border-left-color:var(--wait)}.sent.done{border-left-color:var(--ok)}
+.paperwrap{border-radius:4px;background:var(--soft);border:1px solid var(--line)}
+.paper{box-shadow:0 1px 4px #0000002e}
+.pill{border-radius:2px;font-weight:700}
+.pill.no{background:light-dark(#fde8e8,#3b1414);color:var(--hot);border:1px solid var(--hot)}
+.pill.ok{background:light-dark(#e6f4ea,#10301c);color:var(--ok);border:1px solid var(--ok)}
+.big3{gap:0;border:1px solid var(--line);background:var(--panel)}
+.big3>div{padding:14px 22px;border-right:1px solid var(--line)}
+.big3 b{font-weight:700;font-size:40px}
+.bh,.grp h2{font-weight:700;border-left:6px solid var(--pri);padding-left:10px}
+.orgbox{border-radius:4px;border:1px solid var(--line);border-left:8px solid var(--c)}
+.on b{font-weight:700}
+.on i,.dbtn i{border-radius:2px}
+.pbar{border-radius:0;height:10px}
+.pbar span{border-radius:0}
+.dbtn{border-radius:4px;border:1px solid var(--line);background:var(--panel)}
+.dbtn[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--priInk)}
+.bar{border-bottom:1px solid var(--line)}
+.seg{border-radius:4px;background:var(--panel);border:1px solid var(--line);padding:3px}
+.seg button{border-radius:2px;box-shadow:none}
+.seg button[aria-pressed=true]{background:var(--pri);color:var(--priInk)}
+.card{border-radius:4px;border:1px solid var(--line);border-left:6px solid var(--c)}
+.card:hover{border-color:var(--mute);border-left-color:var(--c)}
+.card.sel{box-shadow:0 0 0 2px var(--pri) inset}
+.day{border-radius:2px}
+.day b{font-weight:700}
+.card h3{font-weight:700}
+.dchip small{border-radius:2px}
+dialog{border-radius:4px}
+dialog::backdrop{background:#0b0c0ccc}
+.toast{border-radius:4px}
+@media(max-width:600px){
+  .gov-in{padding:5px 12px;font-size:12px}
+  .band-in{padding:14px 12px 16px}
+  h1{font-size:24px}
+  .big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .big3>div{padding:10px;flex-direction:column;align-items:flex-start;gap:2px}
+  .big3 span{font-size:12px;line-height:1.4}
+  .big3 b{font-size:30px}
+}
 </style>
 </head>
 <body>
 <header class="band">
+  <div class="gov"><div class="gov-in">予算委員会 監査局　活動報告の受付</div></div>
   <div class="band-in">
     <div>
+      <p class="crumb" id="crumb">各局の提出窓口</p>
       <h1>活動報告メーカー</h1>
       <p id="sub">各局が報告を書いて提出し、監査局が一か所でまとめて確認できます</p>
     </div>
-    <nav>
-      <a href="#write" id="tabWrite">報告を書いて提出</a>
-      <a href="#list" id="tabList">提出された報告 <b id="badge" hidden></b></a>
+    <nav><a href="#list" id="back" hidden>← 提出された報告に戻る</a><a href="#list" id="toList" hidden>提出された報告を見る（監査局）→</a>
     </nav>
   </div>
 </header>
-<div class="bunting" id="bunting" aria-hidden="true"></div>
+
 
 <section id="vWrite">
 <main>
@@ -462,7 +533,7 @@ const orgMatch=o=>{o=(o||'').trim();if(!o)return null;let best=null;for(const g 
 const orgOf=r=>orgMatch(r.org)?.org||(r.org||'').trim()||NOORG;
 const unitKey=r=>orgOf(r)+'／'+deptOf(r);
 const unitIdx=k=>UNITS.findIndex(u=>u.key===k);
-const ORGPAL=['#3a86ff','#ff8c1a','#06a77d','#8338ec','#ff5fa2','#00b4d8'];
+const ORGPAL=['#1f4e8c','#b5541c','#1b7a3d','#6b4c9a','#9b2c5a','#0f7490'];
 const orgColor=o=>{const i=GROUPS.findIndex(g=>(g.org||NOORG)===o);if(i>=0)return ORGPAL[i%ORGPAL.length];let h=0;for(const c of o)h=(h*31+c.charCodeAt(0))>>>0;return ORGPAL[h%ORGPAL.length]};
 const colorOf=k=>orgColor(k.split('／')[0]);
 const setGroups=g=>{GROUPS=g;UNITS=g.flatMap(x=>x.depts.map(d=>({org:x.org,dept:d,key:(x.org||NOORG)+'／'+d})))};
@@ -470,7 +541,7 @@ const setGroups=g=>{GROUPS=g;UNITS=g.flatMap(x=>x.depts.map(d=>({org:x.org,dept:
 const parseGroups=t=>{const out=[];let g=null;for(let l of t.split('\n')){l=l.trim();if(!l)continue;const m=l.match(/^[【\[［](.+)[】\]］]$/);if(m){g={org:m[1].trim(),depts:[]};out.push(g);continue}if(!g){g={org:'',depts:[]};out.push(g)}if(!g.depts.includes(l))g.depts.push(l)}return out.filter(x=>x.depts.length||x.org)};
 const groupsText=g=>g.map(x=>(x.org?`【${x.org}】\n`:'')+x.depts.join('\n')).join('\n\n');
 
-$('bunting').innerHTML=Array.from({length:60},(_,i)=>`<i style="background:${PAL[i%PAL.length]}"></i>`).join('');
+
 
 function lines(s){
   const dept=s.dept.trim(),toD=s.toDept.trim();
@@ -653,7 +724,7 @@ function card(r){
 function drawList(){
   const no=R.filter(r=>!r.checked).length;
   $('sAll').textContent=$('sAll2').textContent=R.length;$('sNo').textContent=$('sNo2').textContent=no;$('sOk').textContent=R.length-no;
-  $('badge').hidden=!no;$('badge').textContent='確認待ち '+no;
+
   drawBoard();
   $('deptChip').hidden=!deptF;$('deptChipT').textContent=deptF.split('／').reverse().join('・');
   const V=view();
@@ -818,10 +889,16 @@ $('bCsv').onclick=()=>{
 
 /* ---------- tabs ---------- */
 function route(){
+  /* two independent pages on one link each: no hash = 提出, #list = 一覧 (監査局). #write appears only when 監査局 edits a report from the list */
   const list=!SOLO&&location.hash==='#list';
   $('vWrite').hidden=list;$('vList').hidden=!list;
-  $('tabWrite').removeAttribute('aria-current');$('tabList').removeAttribute('aria-current');
-  $(list?'tabList':'tabWrite').setAttribute('aria-current','page');
+  $('back').hidden=SOLO||location.hash!=='#write';
+  $('toList').hidden=SOLO||list||!isAdmin||location.hash==='#write';
+  $('crumb').textContent=list?'監査局専用':'各局の提出窓口';$('crumb').classList.toggle('admin',list);
+  if(SOLO)return;
+  document.querySelector('h1').textContent=list?'提出された活動報告':'活動報告の提出';
+  $('sub').textContent=list?'各局から監査局へ提出された報告をまとめて確認するページです':'入力して「監査局へ提出」を押すと、監査局に報告が届きます';
+  document.title=list?'提出された活動報告':'活動報告の提出';
 }
 addEventListener('hashchange',route);
 
@@ -860,7 +937,7 @@ try{
   window.claude?.use?.('downloads').then(d=>{DL=d}).catch(()=>{});
   window.claude?.use?.('user').then(async u=>{if(!u)return;me=await u.id();isAdmin=await u.canEdit();
     $('roleNote').textContent=isAdmin?'あなたは監査局（編集者）として、確認済みの印付け・削除・局の登録ができます':'確認済みの印付けと削除は監査局（編集者）が行います。自分の局の報告は開いて直せます';
-    $('bDepts').hidden=!isAdmin;if(isAdmin&&!location.hash)location.hash='list';
+    $('bDepts').hidden=!isAdmin;route();
     drawList();if($('dlg').open)dlgBtns()}).catch(()=>{});
   window.claude?.use?.('db').then(d=>{db=d;if(db)connect();else{$('listMsg').textContent='このページでは提出一覧を使えません（claude.ai上で開いてください）'}}).catch(()=>{});
 }catch{}
@@ -872,7 +949,7 @@ const start=d=>{
   S=clean(saved||sample);
   if(!saved)S.dates=[{d:tomorrow(),t:''}];
   if(!S.dates.length)S.dates=[{d:'',t:''}];
-  if(SOLO){document.documentElement.classList.add('solo');$('sub').textContent='入力するだけで、監査局へ出す活動報告書（Word）ができあがります';setGroups(DEFAULT_GROUPS);$('bSubmit').textContent='Wordで保存';document.querySelector('.steps li:nth-child(3)').lastChild.textContent='いちばん下の「Wordで保存」を押す'}
+  if(SOLO){document.documentElement.classList.add('solo');$('crumb').hidden=true;$('sub').textContent='入力するだけで、監査局へ出す活動報告書（Word）ができあがります';setGroups(DEFAULT_GROUPS);$('bSubmit').textContent='Wordで保存';document.querySelector('.steps li:nth-child(3)').lastChild.textContent='いちばん下の「Wordで保存」を押す'}
   fill();drawList();route();
 };
 window.claude?.hot?.snapshot?.(()=>S);
