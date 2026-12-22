@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja">
-<head>
+<head><script src="config.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>活動報告メーカー</title>
@@ -75,6 +75,9 @@ details.more[open]>summary::after{content:"閉じる ▲"}
 .picks button{min-height:36px;padding:0 12px;font-size:14px;border-radius:999px;background:var(--bg)}
 .picks button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .g .wide{grid-column:1/-1}
+.deny{max-width:640px;margin:40px auto;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--pri);padding:24px 28px}
+.deny h2{margin:0 0 8px;font-size:22px}
+.deny a{color:var(--pri)}
 .solo nav,.solo #bDocx{display:none}
 details.more[open]{padding-bottom:16px}
 summary{cursor:pointer;min-height:50px;display:flex;align-items:center;font-weight:700}
@@ -334,7 +337,7 @@ dialog::backdrop{background:#0b0c0ccc}
       <h1>活動報告メーカー</h1>
       <p id="sub">各局が報告を書いて提出し、監査局が一か所でまとめて確認できます</p>
     </div>
-    <nav><a href="#list" id="back" hidden>← 提出された報告に戻る</a><a href="#list" id="toList" hidden>提出された報告を見る（監査局）→</a>
+    <nav><a href="#list" id="back" hidden>← 提出された報告に戻る</a><a href="https://claude.ai/artifact/RK9FfskcbUjxbS7j4vdKgT" id="toList" hidden>提出された報告を見る（監査局）→</a>
     </nav>
   </div>
 </header>
@@ -410,6 +413,8 @@ dialog::backdrop{background:#0b0c0ccc}
 </main>
 </section>
 
+<section id="vDeny" hidden><main><div class="deny"><h2 id="denyH">確認しています…</h2><p id="denyP"></p><div class="acts" id="denyActs" hidden><button type="button" class="main" id="bSignIn">監査局のGoogleアカウントでログイン</button><button type="button" id="bSignOut2" hidden>ログアウト</button></div><p><a href="#" id="denyBack">報告を書いて提出するページへ</a></p></div></main></section>
+
 <section id="vList" hidden>
 <main>
   <div class="top">
@@ -418,7 +423,7 @@ dialog::backdrop{background:#0b0c0ccc}
       <div id="sMissWrap"><b id="sMiss">0</b><span>局がまだ提出していない</span></div>
       <div><b id="sAll2">0</b><span>件の報告</span></div>
     </div>
-    <p class="role" id="roleNote">確認済みの印付けと削除は監査局（編集者）が行います</p>
+    <p class="role" id="roleNote">確認済みの印付けと削除は監査局（編集者）が行います</p><button type="button" id="bSignOut" hidden>ログアウト</button>
   </div>
 
   <h2 class="bh">局ごとの提出状況</h2>
@@ -507,7 +512,12 @@ const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return iso(d)};
 const sample={date:today(),toOrg:'予算委員会',toDept:'監査局',org:'第80回文化祭実行委員会',dept:'総務局',role:'局長',name:'山田太郎',act:'局会議',place:'会議室',lead:'',note:'',title:'',lead1:'',dates:[{d:tomorrow(),t:''}],extras:[],sid:'',owner:'',sentAt:0};
 let S,R=[],db=null,DL=null,cur=null,me=null,isAdmin=false,REP=[],C={},GROUPS=[],UNITS=[],loadedR=false,loadedC=false;
 /* opened outside claude.ai (e.g. GitHub Pages): no shared database, so only make the report and save it */
-const SOLO=!window.claude?.use;
+/* where the page runs: claude.ai (window.claude), GitHub with Firebase (window.FB_CONFIG, set by the site build), or alone (SOLO: make and save only) */
+const FB=!window.claude?.use&&!!window.FB_CONFIG;
+const SOLO=!window.claude?.use&&!FB;
+/* the 監査局 artifact embeds this page with input {view:'list'}: then this page opens on the list */
+let EMBED_LIST=window.PAGE==='kansa',userKnown=false;
+try{window.claude?.use?.('embed').then(e=>{if(!e)return;const apply=i=>{EMBED_LIST=i?.view==='list';route()};Promise.resolve(e.input?.()).then(apply).catch(()=>{});e.onInput?.(apply);e.fit?.(true)}).catch(()=>{})}catch{}
 const DEFAULT_GROUPS=[{org:'文化祭実行委員会',depts:['総務局','会計局','資材局','展示局','フロンティア局','飲食局','行事局','運営局','統制局','美術局','委員長','委員長室','補佐官','円陣','実務調整会議']},{org:'運動会実行委員会',depts:['管理局','企画局','美術局','総務局','審判局','会場局','会計局','応援団','委員長','委員長室','補佐官','円陣','実務調整会議']}];
 const SEL=new Set();
 const load=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??f}catch{return f}};
@@ -590,6 +600,7 @@ function drawSent(){
   const el=$('sent'),set=(c,h,t)=>{el.className='sent '+c;el.innerHTML=`<div><b>${esc(h)}</b>${esc(t)}</div>`};
   if(SOLO){set('','報告書を作ってWordで保存します','欄を埋めると右の見本ができあがります。いちばん下の「Wordで保存」を押して、できたファイルを監査局へ提出してください。');return}
   if(!S.sid){set('','まだ提出していません','書き終わったら、いちばん下の「監査局へ提出」を押してください。');$('bSubmit').textContent='監査局へ提出';return}
+  if(FB&&!isAdmin){set('wait','監査局へ提出しました',`${stamp(S.sentAt)} に提出しました。確認の状態は監査局が管理します。直してもう一度押すと、新しい報告として届きます。`);$('bSubmit').textContent='監査局へ提出';return}
   const live=R.find(r=>r.id===S.sid);
   if(live?.checked)set('done','監査局が確認しました',`${stamp(S.sentAt)} に提出。直して再提出すると、もう一度確認してもらう状態に戻ります。`);
   else set('wait','提出済み：監査局の確認待ち',`${stamp(S.sentAt)} に提出しました。直したいときは内容を変えて「修正して再提出」を押します。`);
@@ -632,25 +643,27 @@ let busy=false;
 $('bSubmit').onclick=async()=>{
   if(SOLO){tried=true;drawNeed();const m=missing();if(m.length){toast('まだ入っていない欄があります');return}saveFile(docx([S]),fname(S));return}
   if(busy)return;
-  if(!db){toast('提出先に接続できていません。claude.ai上で開き、少し待ってから押してください');return}
+  if(!db){toast(FB?'提出先に接続できていません。通信を確認して、少し待ってから押してください':'提出先に接続できていません。claude.ai上で開き、少し待ってから押してください');return}
   const m=missing();
   if(m.length){tried=true;drawNeed();toast(`${m.map(x=>x[1]).join('・')} を入れてください`);$(m[0][0])?.focus();return}
-  if(!me){toast('提出するにはclaude.aiにサインインして開いてください');return}
+  if(!me&&!FB){toast('提出するにはclaude.aiにサインインして開いてください');return}
   /* a report stays in its submitter's document; 監査局 may rewrite it in place */
-  const owner=S.sid&&S.owner&&(S.owner===me||isAdmin)?S.owner:me;
-  const rid=S.sid&&owner===S.owner?S.sid:newId();
+  const owner=FB?'':S.sid&&S.owner&&(S.owner===me||isAdmin)?S.owner:me;
+  /* on Firebase only 監査局 may change a stored report, so anyone else sends a new one each time */
+  const rid=FB?(isAdmin&&S.sid?S.sid:newId()):S.sid&&owner===S.owner?S.sid:newId();
   busy=true;$('bSubmit').disabled=true;
   const body={...clean(S),sentAt:Date.now()};delete body.sid;delete body.owner;
   try{
     await putReport(owner,rid,body);
     S.sid=rid;S.owner=owner;S.sentAt=body.sentAt;render();
-    toast(owner!==me?'修正を保存しました':'監査局へ提出しました');
+    toast(FB?(isAdmin?'修正を保存しました':'監査局へ提出しました'):owner!==me?'修正を保存しました':'監査局へ提出しました');
   }catch(e){
-    toast(e?.code==='invalid_argument'?'提出する権限がありません。共有の権限を「参加者」以上にしてもらってください':e?.code==='quota_exceeded'?'保存できる量の上限です。監査局に古い報告を削除してもらってください':'提出できませんでした。もう一度お試しください');
+    toast(FB?'提出できませんでした。通信を確認して、もう一度お試しください':e?.code==='invalid_argument'?'提出する権限がありません。共有の権限を「参加者」以上にしてもらってください':e?.code==='quota_exceeded'?'保存できる量の上限です。監査局に古い報告を削除してもらってください':'提出できませんでした。もう一度お試しください');
   }finally{busy=false;$('bSubmit').disabled=false}
 };
 /* reports/<person> = {items:{<id>:report}}; body null removes the report */
 async function putReport(owner,rid,body){
+  if(FB){const ref=db.doc('reports/'+rid);body?await ref.set(body):await ref.delete();return} /* Firebase: reports/<id> = one report */
   const ref=db.doc('reports/'+owner);
   const snap=await ref.get();
   const x=snap.exists?snap.data():{};
@@ -890,10 +903,15 @@ $('bCsv').onclick=()=>{
 /* ---------- tabs ---------- */
 function route(){
   /* two independent pages on one link each: no hash = 提出, #list = 一覧 (監査局). #write appears only when 監査局 edits a report from the list */
-  const list=!SOLO&&location.hash==='#list';
-  $('vWrite').hidden=list;$('vList').hidden=!list;
+  const list=!SOLO&&location.hash!=='#write'&&(EMBED_LIST||location.hash==='#list');
+  const deny=list&&!isAdmin;
+  $('vWrite').hidden=list;$('vList').hidden=!list||deny;$('vDeny').hidden=!deny;
+  $('denyH').textContent=userKnown?'このページは監査局専用です':'確認しています…';
+  $('denyP').textContent=userKnown?'提出された報告を見られるのは監査局（編集者）だけです。自分の局の報告の状態は、提出するページの上に表示されます。':'';$('denyBack').hidden=EMBED_LIST;
+  if(FB){$('denyActs').hidden=!userKnown;$('bSignIn').hidden=!!me;$('bSignOut2').hidden=!me;$('denyBack').hidden=false;$('denyBack').href=window.PAGE==='kansa'?'../':'#';
+    if(userKnown)$('denyP').textContent=me?'このアカウントでは提出された報告を見られません。いったんログアウトして、監査局のGmailでログインし直してください。':'提出された報告を見られるのは監査局だけです。監査局のGmailでログインしてください。'}
   $('back').hidden=SOLO||location.hash!=='#write';
-  $('toList').hidden=SOLO||list||!isAdmin||location.hash==='#write';
+  $('toList').hidden=SOLO||list||!isAdmin||EMBED_LIST||location.hash==='#write';
   $('crumb').textContent=list?'監査局専用':'各局の提出窓口';$('crumb').classList.toggle('admin',list);
   if(SOLO)return;
   document.querySelector('h1').textContent=list?'提出された活動報告':'活動報告の提出';
@@ -901,6 +919,7 @@ function route(){
   document.title=list?'提出された活動報告':'活動報告の提出';
 }
 addEventListener('hashchange',route);
+$('denyBack').onclick=e=>{if(window.PAGE==='kansa')return;e.preventDefault();history.replaceState(null,'',location.pathname+location.search);route()};
 
 /* ---------- shared data ---------- */
 let loaded=false;
@@ -911,37 +930,72 @@ function merge(){
   if(cur){const n=R.find(r=>r.id===cur.id);if(n){cur=n;if($('dlg').open)dlgBtns()}}
   drawList();drawSent();
 }
+/* 監査局 (admin) reads every report; anyone else reads only their own document, which the db rules also enforce */
+const parseDoc=d=>{const x=d.data()||{},it=x.items;
+  if(it&&typeof it==='object')return Object.entries(it).map(([id,v])=>({...clean(v),id,owner:d.id}));
+  return x.sentAt?[{...clean(x),id:d.id,owner:d.id}]:[]; /* one report per document, from the first version */
+};
 function connect(){
   const timer=setTimeout(()=>{if(!loaded){$('listMsg').textContent='提出一覧にまだ接続できません。通信を確認してください';$('listMsg').hidden=false}},10000);
   const fail=()=>{clearTimeout(timer);loaded=true;$('listMsg').hidden=false;$('listMsg').textContent='提出一覧を読み込めませんでした'};
-  db.collection('reports').onSnapshot(snap=>{
-    REP=snap.docs.flatMap(d=>{const x=d.data()||{},it=x.items;
-      if(it&&typeof it==='object')return Object.entries(it).map(([id,v])=>({...clean(v),id,owner:d.id}));
-      return x.sentAt?[{...clean(x),id:d.id,owner:d.id}]:[]; /* one report per document, from the first version */
-    });
-    if(!snap.metadata.fromCache)loadedR=true;
-    if(loadedR&&loadedC)clearTimeout(timer);merge();
-  },fail);
-  db.collection('checks').onSnapshot(snap=>{
+  const got=(docs,cache)=>{REP=docs.flatMap(parseDoc);if(!cache)loadedR=true;if(loadedR&&loadedC)clearTimeout(timer);merge()};
+  if(isAdmin)db.collection('reports').onSnapshot(snap=>got(snap.docs,snap.metadata.fromCache),fail);
+  else if(FB){loadedR=true}
+  else if(me)db.doc('reports/'+me).onSnapshot(s=>got(s.exists?[s]:[],s.metadata.fromCache),()=>{loadedR=true;merge()});
+  if(FB&&!isAdmin){loadedC=true;merge()}else db.collection('checks').onSnapshot(snap=>{
     C={};snap.docs.forEach(d=>{C[d.id]=+d.data()?.at||0});
     if(!snap.metadata.fromCache)loadedC=true;
     if(loadedR&&loadedC)clearTimeout(timer);merge();
   },fail);
   db.doc('settings/depts').onSnapshot(s=>{
     const x=s.exists?s.data()||{}:{},list=a=>Array.isArray(a)?[...new Set(a.filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))]:[];
-    setGroups(Array.isArray(x.groups)?x.groups.map(g=>({org:str(g?.org).trim(),depts:list(g?.depts)})).filter(g=>g.org||g.depts.length):x.names?[{org:'',depts:list(x.names)}]:[]);
+    const G=(Array.isArray(x.groups)?x.groups.map(g=>({org:str(g?.org).trim(),depts:list(g?.depts)})).filter(g=>g.org||g.depts.length):x.names?[{org:'',depts:list(x.names)}]:[]);
+    setGroups(G.length||!FB?G:DEFAULT_GROUPS);
     drawList();
   },()=>{});
 }
-try{
+/* ---------- GitHub site: Firebase holds the reports; only the 監査局 Google account reads them ---------- */
+let fbAuth=null;
+async function fbStart(){
+  const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
+  try{if(!window.firebase)for(const f of['app','auth','firestore'])await load(`https://www.gstatic.com/firebasejs/10.14.1/firebase-${f}-compat.js`)}
+  catch{$('listMsg').textContent='提出先に接続できませんでした。通信を確認してから開き直してください';$('denyH').textContent='接続できませんでした';return}
+  firebase.initializeApp(window.FB_CONFIG);
+  db=firebase.firestore();fbAuth=firebase.auth();
+  fbAuth.getRedirectResult().catch(e=>toast(signErr(e)));
+  let first=true;
+  fbAuth.onAuthStateChanged(async u=>{
+    /* signing in or out changes what may be read: start over with a fresh page */
+    if(!first){location.reload();return}
+    first=false;
+    me=u?.uid||null;
+    /* the rules decide who is 監査局: only that account may read admin/probe, so the address never appears in the page */
+    isAdmin=!!u&&await db.doc('admin/probe').get().then(()=>true,()=>false);
+    userKnown=true;
+    $('roleNote').textContent=isAdmin?`監査局（${u.email}）としてログイン中です。確認済みの印付け・削除・局の登録ができます`:'';
+    $('bSignOut').hidden=!u;$('bDepts').hidden=!isAdmin;
+    $('toList').href='./kansa/';
+    route();connect();drawList();
+  });
+}
+const signErr=e=>e?.code==='auth/unauthorized-domain'?'このサイトはまだログインを許可されていません（Firebaseの「承認済みドメイン」を確認してください）':e?.code==='auth/popup-closed-by-user'?'ログインを取りやめました':'ログインできませんでした。もう一度お試しください';
+$('bSignIn').onclick=async()=>{
+  if(!fbAuth)return;
+  const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  try{await fbAuth.signInWithPopup(p)}
+  catch(e){if(/popup-blocked|operation-not-supported/.test(e?.code||''))fbAuth.signInWithRedirect(p);else toast(signErr(e))}
+};
+$('bSignOut').onclick=$('bSignOut2').onclick=()=>fbAuth?.signOut();
+if(FB)fbStart();
+if(!FB)try{
   window.claude?.use?.('downloads').then(d=>{DL=d}).catch(()=>{});
-  window.claude?.use?.('user').then(async u=>{if(!u)return;me=await u.id();isAdmin=await u.canEdit();
+  const U=window.claude?.use?.('user').then(async u=>{if(!u)return;me=await u.id();isAdmin=await u.canEdit();userKnown=true;
     $('roleNote').textContent=isAdmin?'あなたは監査局（編集者）として、確認済みの印付け・削除・局の登録ができます':'確認済みの印付けと削除は監査局（編集者）が行います。自分の局の報告は開いて直せます';
     $('bDepts').hidden=!isAdmin;route();
     drawList();if($('dlg').open)dlgBtns()}).catch(()=>{});
-  window.claude?.use?.('db').then(d=>{db=d;if(db)connect();else{$('listMsg').textContent='このページでは提出一覧を使えません（claude.ai上で開いてください）'}}).catch(()=>{});
+  Promise.all([window.claude?.use?.('db'),U?.catch(()=>{})]).then(([d])=>{userKnown=true;route();db=d;if(db)connect();else{$('listMsg').textContent='このページでは提出一覧を使えません（claude.ai上で開いてください）'}}).catch(()=>{});
 }catch{}
-if(!window.claude?.use)$('listMsg').textContent='このページでは提出一覧を使えません（claude.ai上で開いてください）';
+if(SOLO)$('listMsg').textContent='このページでは提出一覧を使えません（claude.ai上で開いてください）';
 
 /* ---------- boot ---------- */
 const start=d=>{

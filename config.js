@@ -1,0 +1,1 @@
+window.FB_CONFIG={apiKey:"AIzaSyDwOceWZSPGb8X5RnE9EpydjTg47ByCD1o",authDomain:"azabu-kansa-report.firebaseapp.com",projectId:"azabu-kansa-report",storageBucket:"azabu-kansa-report.firebasestorage.app",messagingSenderId:"884625842509",appId:"1:884625842509:web:86f2c54ee89167e0611704"};
