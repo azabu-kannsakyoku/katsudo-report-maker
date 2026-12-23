@@ -95,10 +95,15 @@ button.big{min-height:58px;font-size:19px;width:100%;border-radius:16px}
 @media(max-width:900px){.side{position:static}}
 .cap{color:var(--mute);font-size:14px;margin:0}
 .paperwrap{background:var(--soft);border-radius:22px;padding:20px;overflow:auto}
-.paper{background:#fff;color:#111;width:100%;max-width:620px;aspect-ratio:210/297;margin:auto;padding:9% 10%;font:clamp(10px,1.45vw,14px)/1.7 "Noto Serif JP","Yu Mincho",serif;box-shadow:0 10px 30px #1e1b3a26;overflow:hidden;border-radius:4px}
+.paper{background:#fff;color:#111;width:100%;max-width:620px;aspect-ratio:210/297;margin:auto;padding:9% 10%;font:clamp(10px,1.45vw,14px)/1.7 "Noto Serif JP","Yu Mincho",serif;box-shadow:0 10px 30px #1e1b3a26;border-radius:4px}
 @media(max-width:900px){.paper{font-size:clamp(9px,2.4vw,14px)}}
 .paper p{margin:0;min-height:1.7em;white-space:pre-wrap}
-.r{text-align:right}.c{text-align:center}.t{font-size:1.6em;font-weight:600;margin:.3em 0!important}
+.paper .b{text-indent:1em}
+.paper .it{display:grid;grid-template-columns:2em var(--w) 1fr;column-gap:0;padding-left:1em}
+.paper .it>span{min-width:0;overflow-wrap:anywhere}
+.paper .it>:nth-child(3){padding-left:1em}
+.paper .it .sp{text-align:justify;text-align-last:justify}
+.r{text-align:right}.c{text-align:center}.t{font-size:1.28em;font-weight:600;text-align:center}
 /* list: summary */
 .top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;margin-bottom:16px}
 .big3{display:flex;flex-wrap:wrap;gap:10px 30px}
@@ -391,8 +396,8 @@ dialog::backdrop{background:#0b0c0ccc}
       <label><span>作成日</span><input type="date" id="date"></label>
       <label><span>提出先の委員会</span><input id="toOrg" placeholder="例：予算委員会"></label>
       <label><span>提出先の局</span><input id="toDept" placeholder="例：監査局"></label>
-      <label><span>件名</span><input id="title" placeholder="自動：〇〇局の活動について"></label>
-      <label><span>本文の一文</span><input id="lead1" placeholder="自動：以下の日程、場所で〇〇を実施する"></label>
+      <label><span>件名</span><input id="title" placeholder="自動：〇〇局の活動について（報告）"></label>
+      <label><span>本文の一文</span><input id="lead1" placeholder="自動：標記の件について、下記のとおり報告いたします。"></label>
     </div>
   </details>
   <div class="go">
@@ -553,36 +558,47 @@ const groupsText=g=>g.map(x=>(x.org?`【${x.org}】\n`:'')+x.depts.join('\n')).j
 
 
 
+/* the report follows the usual order of a Japanese official letter:
+   日付(右) → 宛先(左) → 差出人(右) → 件名(中央) → 本文 → 記(中央) → 番号つきの項目 → 以上(右)
+   a: r right / c center / t title / b body / i numbered item {n,k,v[]} */
+const zen=n=>String(n).replace(/\d/g,c=>String.fromCharCode(c.charCodeAt(0)+0xFEE0));
+const klen=k=>[...k].reduce((a,c)=>a+(/[ -~｡-ﾟ]/.test(c)?.5:1),0);
+const fullDay=v=>{const x=jp(v);return x?`${ymd(v)}（${wday(v)}）`:''};
 function lines(s){
-  const dept=s.dept.trim(),toD=s.toDept.trim();
-  const me=(s.org+dept).trim(),to=(s.toOrg+toD).trim();
-  const ab=short(dept),tab=short(toD);
-  const lead=(s.lead||s.name).trim();
+  const v=k=>(s[k]||'').trim();
+  const dept=v('dept'),ab=short(dept);
   const L=[],P=(t,a='')=>L.push({t,a});
+  let n=0;const I=(k,vals)=>{vals=vals.map(x=>x.trim()).filter(Boolean);if(vals.length)L.push({a:'i',n:zen(++n),k,v:vals})};
+  const to=[v('toOrg'),v('toDept')].filter(Boolean).join('　');
   P(ymd(s.date),'r');
-  P(to?to+'御中':'');
-  P(me,'r');
-  P([s.role,s.name].filter(x=>x.trim()).join('　'),'r');
   P('');
-  P(s.title.trim()||(ab?ab+'の活動について':'活動について'),'t');
+  P(to?to+'　御中':'');
+  P('');
+  P([v('org'),dept].filter(Boolean).join('　'),'r');
+  P([v('role'),v('name')].filter(Boolean).join('　'),'r');
+  P('');
+  P(v('title')||(ab?ab+'の活動について（報告）':'活動について（報告）'),'t');
+  P('');
+  P(v('lead1')||'標記の件について、下記のとおり報告いたします。','b');
   P('');
   P('記','c');
   P('');
-  P(me+(dept&&ab!==me?`（以下${ab}）は`:'は'),'c');
-  P('以下の内容で活動することを'+to+(toD&&tab!==to?`（以下${tab}）`:'')+'に報告する','c');
+  I('活動名',[v('act')]);
+  I('日時',s.dates.map(x=>[fullDay(x.d),x.t.trim()].filter(Boolean).join('　')));
+  I('場所',[v('place')]);
+  I('実施責任者',[v('lead')||v('name')]);
+  s.extras.forEach(x=>I(x.k.trim()||'その他',[x.v]));
+  I('備考',v('note').split('\n'));
   P('');
-  P(s.lead1.trim()||`以下の日程、場所で${s.act.trim()||'活動'}を実施する`);
-  s.dates.filter(x=>x.d||x.t).forEach(x=>P([md(x.d),x.t.trim()].filter(Boolean).join('　')));
-  if(s.place.trim())P('場所：'+s.place.trim());
-  s.extras.filter(x=>x.k.trim()||x.v.trim()).forEach(x=>P(x.k.trim()?x.k.trim()+'：'+x.v.trim():x.v.trim()));
-  if(s.note.trim())s.note.trim().split('\n').forEach(l=>P(l));
-  P('');
-  if(lead)P('実施責任者：'+lead,'r');
-  P('');
-  P('以上','c');
+  P('以上','r');
   return L;
 }
-const paperHTML=s=>lines(s).map(l=>`<p class="${l.a}">${esc(l.t)}</p>`).join('');
+/* width of the item-name column, in characters */
+const labelW=L=>Math.ceil(Math.min(8,Math.max(5,...L.filter(l=>l.a==='i').map(l=>klen(l.k)))));
+const spread=(k,w)=>w<=6&&klen(k)>1&&klen(k)<w&&!/[ -~]/.test(k);
+const paperHTML=s=>{const L=lines(s),w=labelW(L);return L.map(l=>l.a==='i'
+  ?`<div class="it" style="--w:${w}em"><span>${l.n}</span><span class="${spread(l.k,w)?'sp':''}">${esc(l.k)}</span><span>${l.v.map(esc).join('<br>')}</span></div>`
+  :`<p class="${l.a}">${esc(l.t)}</p>`).join('')};
 
 /* ---------- write view ---------- */
 let tried=false;
@@ -632,7 +648,7 @@ $('bNew').onclick=()=>{
   tried=false;fill();toast('局と氏名はそのままに、活動の内容を空にしました');$('act').focus();
 };
 
-const plain=s=>lines(s).map(l=>l.a==='r'?'　　　　　　　　'+l.t:l.a==='c'||l.a==='t'?'　　　　'+l.t:l.t).join('\n');
+const plain=s=>lines(s).map(l=>l.a==='i'?`${l.n}　${l.k}：${l.v.join('\n　　')}`:l.a==='r'&&l.t?'　　　　　　　　'+l.t:l.a==='c'||l.a==='t'?'　　　　'+l.t:l.a==='b'?'　'+l.t:l.t).join('\n');
 $('bCopy').onclick=async()=>{
   try{await navigator.clipboard.writeText(plain(S));toast('文章をコピーしました')}
   catch{toast('コピーできませんでした。見本を選択してコピーしてください')}
@@ -849,28 +865,46 @@ function zip(files){
   e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
   return new Blob([...parts,...cen,new Uint8Array(e.buffer)]);
 }
-const F='<w:rFonts w:ascii="游明朝" w:hAnsi="游明朝" w:eastAsia="游明朝"/>';
-const run=(t,sz=22,b=false)=>t?`<w:r><w:rPr>${F}${b?'<w:b/>':''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`:'';
-const para=(t,jc='',sz=22,b=false)=>`<w:p><w:pPr>${jc?`<w:jc w:val="${jc}"/>`:''}<w:rPr>${F}<w:sz w:val="${sz}"/></w:rPr></w:pPr>${run(t,sz,b)}</w:p>`;
-const BR='<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-const reportXML=s=>lines(s).map(l=>para(l.t,l.a==='r'?'right':l.a==='c'||l.a==='t'?'center':'',l.a==='t'?36:22,l.a==='t')).join('');
+const F='<w:rFonts w:ascii="ＭＳ 明朝" w:hAnsi="ＭＳ 明朝" w:eastAsia="ＭＳ 明朝" w:cs="ＭＳ 明朝"/>';
+/* characters XML does not allow would make Word refuse the file */
+const xml=t=>esc(String(t).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g,''));
+const run=(t,sz=22,b=false)=>t?`<w:r><w:rPr>${F}${b?'<w:b/>':''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${xml(t)}</w:t></w:r>`:'';
+const para=(t,jc='',sz=22,b=false,pp='')=>`<w:p><w:pPr>${pp}${jc?`<w:jc w:val="${jc}"/>`:''}<w:rPr>${F}<w:sz w:val="${sz}"/></w:rPr></w:pPr>${run(t,sz,b)}</w:p>`;
+/* spread a short item name over w characters by widening the gaps (最後の文字の後ろは広げない) */
+const runSpread=(k,w)=>{const c=[...k],gap=Math.round((w-c.length)*220/(c.length-1));return `<w:r><w:rPr>${F}<w:spacing w:val="${gap}"/><w:sz w:val="22"/></w:rPr><w:t>${xml(c.slice(0,-1).join(''))}</w:t></w:r>`+run(c[c.length-1])};
+const PB='<w:pageBreakBefore/>',EM=220,TAB='<w:r><w:tab/></w:r>';
+function reportXML(s,newPage){
+  const L=lines(s),w=labelW(L),c1=EM*3,c2=c1+EM*(w+1);
+  return L.map((l,i)=>{
+    const pp=newPage&&i===0?PB:'';
+    if(l.a==='i')return l.v.map((v,j)=>`<w:p><w:pPr>${j?'':'<w:keepLines/>'}<w:tabs><w:tab w:val="left" w:pos="${c1}"/><w:tab w:val="left" w:pos="${c2}"/></w:tabs><w:ind w:left="${c2}"${j?'':` w:hanging="${c2-EM}"`}/></w:pPr>${j?'':run(l.n)+TAB+(spread(l.k,w)?runSpread(l.k,w):run(l.k))+TAB}${run(v)}</w:p>`).join('');
+    if(l.a==='b')return para(l.t,'',22,false,pp+`<w:ind w:firstLine="${EM}"/>`);
+    return para(l.t,l.a==='r'?'right':l.a==='c'||l.a==='t'?'center':'',l.a==='t'?28:22,l.a==='t',pp);
+  }).join('');
+}
 function summaryXML(list){
-  const cell=(t,w,head)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head?'<w:shd w:val="clear" w:color="auto" w:fill="FFE7A0"/>':''}</w:tcPr>${String(t).split('\n').map(x=>para(x,'',18,head)).join('')}</w:tc>`;
-  const W=[1700,1900,2300,1900,1226];
-  const head=['局・組織','活動名','日程','場所','状態'];
-  const b='<w:top w:val="single" w:sz="4" w:color="808080"/><w:left w:val="single" w:sz="4" w:color="808080"/><w:bottom w:val="single" w:sz="4" w:color="808080"/><w:right w:val="single" w:sz="4" w:color="808080"/><w:insideH w:val="single" w:sz="4" w:color="808080"/><w:insideV w:val="single" w:sz="4" w:color="808080"/>';
-  const tr=cs=>`<w:tr>${cs.map((c,i)=>cell(c,W[i],cs===head)).join('')}</w:tr>`;
-  return para('活動報告一覧','center',36,true)+para(`${ymd(today())}作成　全${list.length}件`,'right')+para('')+
-    `<w:tbl><w:tblPr><w:tblW w:w="9026" w:type="dxa"/><w:tblBorders>${b}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${W.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`+
-    tr(head)+list.map(r=>tr([deptOf(r)+'\n'+orgOf(r),r.act||r.title,r.dates.filter(x=>x.d||x.t).map(x=>[md(x.d),x.t].filter(Boolean).join(' ')).join('\n'),r.place,r.checked?'確認済み':'確認待ち'])).join('')+'</w:tbl>';
+  const W=[560,2350,2050,1800,1360,950],T=W.reduce((a,b)=>a+b);
+  const cell=(t,i,head)=>`<w:tc><w:tcPr><w:tcW w:w="${W[i]}" w:type="dxa"/>${head?'<w:shd w:val="clear" w:color="auto" w:fill="E7E6E6"/>':''}<w:vAlign w:val="center"/></w:tcPr>${String(t).split('\n').map(x=>para(x,head||i===0||i===5?'center':'',18,head)).join('')}</w:tc>`;
+  const head=['番号','団体・局','活動名','日時','場所','状態'];
+  const b=['top','left','bottom','right','insideH','insideV'].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('');
+  const tr=(cs,h)=>`<w:tr><w:trPr><w:cantSplit/>${h?'<w:tblHeader/>':''}</w:trPr>${cs.map((c,i)=>cell(c,i,h)).join('')}</w:tr>`;
+  return para('活動報告一覧','center',28,true)+para('')+para(`${ymd(today())}現在　全${list.length}件`,'right')+para('予算委員会　監査局','right')+para('')+
+    `<w:tbl><w:tblPr><w:tblW w:w="${T}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>${b}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="85" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="85" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${W.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`+
+    tr(head,true)+list.map((r,i)=>tr([i+1,orgOf(r)+'\n'+deptOf(r),r.act||r.title,r.dates.filter(x=>x.d||x.t).map(x=>[md(x.d)+(x.d?`（${wday(x.d)}）`:''),x.t.trim()].filter(Boolean).join('\n')).join('\n'),r.place,r.checked?'確認済み':'確認待ち'],false)).join('')+'</w:tbl>';
 }
 function docx(list,withSummary){
-  const body=(withSummary?summaryXML(list)+BR:'')+list.map(reportXML).join(BR);
-  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const CT='application/vnd.openxmlformats-officedocument.wordprocessingml.',RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+  const body=(withSummary?summaryXML(list):'')+list.map((s,i)=>reportXML(s,withSummary||i>0)).join('');
+  /* A4縦、余白は上30mm・下左右25mm、1行18pt */
+  const doc=`${H}<w:document ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1418" w:bottom="1418" w:left="1418" w:header="851" w:footer="851" w:gutter="0"/><w:docGrid w:type="lines" w:linePitch="360"/></w:sectPr></w:body></w:document>`;
+  const styles=`${H}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr>${F}<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US" w:eastAsia="ja-JP" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
+  const settings=`${H}<w:settings ${NS}><w:characterSpacingControl w:val="compressPunctuation"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
   return zip([
-    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
-    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
-    ['word/document.xml',doc]
+    ['[Content_Types].xml',`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/settings.xml" ContentType="${CT}settings+xml"/></Types>`],
+    ['_rels/.rels',`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}officeDocument" Target="word/document.xml"/></Relationships>`],
+    ['word/_rels/document.xml.rels',`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}styles" Target="styles.xml"/><Relationship Id="rId2" Type="${RT}settings" Target="settings.xml"/></Relationships>`],
+    ['word/document.xml',doc],['word/styles.xml',styles],['word/settings.xml',settings]
   ]);
 }
 const safe=n=>n.replace(/[\\/:*?"<>|]/g,'');
