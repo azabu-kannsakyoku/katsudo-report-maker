@@ -331,6 +331,16 @@ dialog::backdrop{background:#0b0c0ccc}
   .big3 span{font-size:12px;line-height:1.4}
   .big3 b{font-size:30px}
 }
+/* submitter registration */
+.whocard{border:1px solid var(--line);border-left:6px solid var(--pri);background:var(--soft);padding:12px 16px}
+.whocard p{margin:0}
+.whocard b{display:block;font-size:19px}
+.whocard span{display:block;font-size:15px;color:var(--mute)}
+.whocard .whodiff{margin-top:8px;font-size:14px;font-weight:700;color:var(--hot)}
+.whoacts{margin-top:12px}
+#vWrite.reg .steps,#vWrite.reg .sent,#vWrite.reg .side,#vWrite.reg #f>:not(#who){display:none}
+#vWrite.reg .write{display:block;max-width:720px;margin:auto}
+#vWrite.reg #who{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -358,16 +368,30 @@ dialog::backdrop{background:#0b0c0ccc}
 <div class="write">
 <div class="sent" id="sent"></div>
 <form id="f" autocomplete="off">
-  <fieldset>
-    <legend><i class="num">1</i>あなたの局</legend>
-    <p class="hint lead">一度入れれば次回も残ります</p>
+  <fieldset id="who">
+    <legend><i class="num" id="whoNum">1</i><span id="whoH">提出者</span></legend>
+    <p class="hint lead" id="whoLead" hidden></p>
+    <div class="whocard" id="whoCard" hidden>
+      <p id="whoText"></p>
+      <p class="whodiff" id="whoDiff" hidden>この報告だけ、登録と違う内容になっています</p>
+    </div>
+    <div id="whoFields">
     <div class="g">
       <div class="wide"><label><span>団体名 <em>必須</em></span><input id="org" list="orgList" placeholder="例：第80回文化祭実行委員会"></label><div class="picks" id="orgPicks"></div></div>
       <div class="wide"><label><span>局名・組織名 <em>必須</em></span><input id="dept" list="deptList" placeholder="例：総務局"></label><div class="picks" id="deptPicks"></div></div>
       <label><span>氏名 <em>必須</em></span><input id="name" placeholder="例：山田太郎"></label>
-      <label><span>役職</span><input id="role" placeholder="例：局長"></label>
+      <label><span>役職（ない場合は空欄）</span><input id="role" placeholder="例：局長"></label>
     </div>
     <p class="hint">ボタンを押すと入ります。ボタンにない名前はそのまま書けます。</p>
+    </div>
+    <div class="acts whoacts">
+      <button type="button" class="main big" id="bWhoSave" hidden>登録して始める</button>
+      <button type="button" id="bWhoCancel" hidden>変更をやめる</button>
+      <button type="button" id="bWhoOver" hidden>この報告だけ書き換える</button>
+      <button type="button" id="bWhoClose" hidden>書き換えを終える</button>
+      <button type="button" id="bWhoBack" hidden>登録した内容に戻す</button>
+      <button type="button" id="bWhoReg" hidden>登録を変更</button>
+    </div>
     <datalist id="orgList"></datalist><datalist id="deptList"></datalist>
   </fieldset>
   <fieldset>
@@ -507,7 +531,6 @@ dialog::backdrop{background:#0b0c0ccc}
 const $=i=>document.getElementById(i);
 const KEY='katsudo-report-v1';
 const FIELDS=['date','toOrg','toDept','org','dept','role','name','act','place','lead','note','title','lead1'];
-const KEEP=['toOrg','toDept','org','dept','role','name'];
 const PAL=['#ff4f5e','#ff9f1c','#2ec4b6','#3a86ff','#8338ec','#ff5fa2','#06a77d','#f9c80e','#4361ee','#e07a5f','#00b4d8','#9b5de5'];
 const WD=['日','月','火','水','木','金','土'];
 const pad=n=>String(n).padStart(2,'0');
@@ -611,7 +634,7 @@ function drawNeed(){
   document.querySelectorAll('#f input.miss').forEach(i=>i.classList.remove('miss'));
   if(tried)m.forEach(([k])=>$(k)?.classList.add('miss'));
 }
-function render(){$('paper').innerHTML=paperHTML(S);store(KEY,S);drawSent();drawNeed();drawLists()}
+function render(){$('paper').innerHTML=paperHTML(S);if(!REG)store(KEY,S);drawSent();drawNeed();drawLists()}
 function drawSent(){
   const el=$('sent'),set=(c,h,t)=>{el.className='sent '+c;el.innerHTML=`<div><b>${esc(h)}</b>${esc(t)}</div>`};
   if(SOLO){set('','報告書を作ってWordで保存します','欄を埋めると右の見本ができあがります。いちばん下の「Wordで保存」を押して、できたファイルを監査局へ提出してください。');return}
@@ -642,10 +665,50 @@ $('addExtra').onclick=()=>{S.extras.push({k:'',v:''});rows();render();$('ek'+(S.
 let tt;
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
 
+/* ---------- the submitter's registration: kept only in this browser, copied into every new report ---------- */
+const PKEY='katsudo-report-profile-v1',WHO=['org','dept','name','role'];
+const pick4=o=>Object.fromEntries(WHO.map(k=>[k,str(o?.[k]).trim()]));
+const okProf=p=>!!(p&&p.org&&p.dept&&p.name);
+let PROF=pick4(load(PKEY,null)),REG=false,OV=false,backup=null;
+if(!okProf(PROF))PROF=null;
+/* reg: registering / card: registered values in use / over: rewriting them for this report only / edit: 監査局 correcting someone's report */
+const whoMode=()=>isAdmin&&S.sid&&!REG?'edit':REG||!PROF?'reg':OV?'over':'card';
+const setWho=v=>{WHO.forEach(k=>{S[k]=v[k];$(k).value=v[k]});render()};
+const sameWho=()=>PROF&&WHO.every(k=>(S[k]||'').trim()===PROF[k]);
+function drawWho(){
+  if(!S)return;
+  const m=whoMode(),who=pick4(S),same=sameWho();
+  $('vWrite').classList.toggle('reg',m==='reg');
+  $('whoH').textContent=m==='reg'?(PROF?'登録の変更':'はじめに、あなたの情報を登録'):'提出者';
+  $('whoNum').hidden=m==='reg';
+  $('whoLead').textContent=m==='reg'?'次回から自動で入ります。登録はこの端末のブラウザだけに保存されます。':m==='over'?'ここでの変更は、この報告だけに使われます。登録した内容は変わりません。':'';
+  $('whoLead').hidden=!$('whoLead').textContent;
+  $('whoCard').hidden=m!=='card';$('whoFields').hidden=m==='card';
+  $('whoText').innerHTML=`<b>${esc([who.role,who.name].filter(Boolean).join('　'))}</b><span>${esc([who.org,who.dept].filter(Boolean).join('　'))}</span>`;
+  $('whoDiff').hidden=same;
+  $('bWhoOver').hidden=m!=='card';$('bWhoReg').hidden=m!=='card';
+  $('bWhoBack').hidden=!((m==='card'||m==='over')&&!same);
+  $('bWhoClose').hidden=m!=='over';
+  $('bWhoSave').hidden=m!=='reg';$('bWhoCancel').hidden=!(m==='reg'&&PROF);
+  $('bWhoSave').textContent=PROF?'この内容で登録し直す':'登録して始める';
+}
+$('bWhoOver').onclick=()=>{OV=true;render();$('name').focus()};
+$('bWhoClose').onclick=()=>{OV=false;render()};
+$('bWhoBack').onclick=()=>{OV=false;setWho(PROF);toast('登録した内容に戻しました')};
+$('bWhoReg').onclick=()=>{backup=pick4(S);REG=true;setWho(PROF);$('name').focus()};
+$('bWhoCancel').onclick=()=>{REG=false;setWho(backup||PROF);backup=null};
+$('bWhoSave').onclick=()=>{
+  const p=pick4(S),need=[['org','団体名'],['dept','局名'],['name','氏名']].filter(([k])=>!p[k]);
+  WHO.forEach(k=>$(k).classList.toggle('miss',need.some(n=>n[0]===k)));
+  if(need.length){toast(need.map(x=>x[1]).join('・')+' を入れてください');$(need[0][0]).focus();return}
+  PROF=p;store(PKEY,p);REG=OV=false;backup=null;tried=false;setWho(p);
+  toast('登録しました。次回から自動で入ります');scrollTo(0,0);
+};
+
 $('bNew').onclick=()=>{
-  const keep={};KEEP.forEach(k=>keep[k]=S[k]);
+  const keep={toOrg:S.toOrg,toDept:S.toDept,...pick4(PROF)};OV=false;
   S={...clean(sample),...keep,date:today(),act:'',place:'',lead:'',note:'',title:'',lead1:'',dates:[{d:'',t:''}]};
-  tried=false;fill();toast('局と氏名はそのままに、活動の内容を空にしました');$('act').focus();
+  tried=false;fill();toast('登録した内容で、新しい報告を始めます');$('act').focus();
 };
 
 const plain=s=>lines(s).map(l=>l.a==='i'?`${l.n}　${l.k}：${l.v.join('\n　　')}`:l.a==='r'&&l.t?'　　　　　　　　'+l.t:l.a==='c'||l.a==='t'?'　　　　'+l.t:l.a==='b'?'　'+l.t:l.t).join('\n');
@@ -661,7 +724,7 @@ $('bSubmit').onclick=async()=>{
   if(busy)return;
   if(!db){toast(FB?'提出先に接続できていません。通信を確認して、少し待ってから押してください':'提出先に接続できていません。claude.ai上で開き、少し待ってから押してください');return}
   const m=missing();
-  if(m.length){tried=true;drawNeed();toast(`${m.map(x=>x[1]).join('・')} を入れてください`);$(m[0][0])?.focus();return}
+  if(m.length){tried=true;drawNeed();if(WHO.includes(m[0][0])){OV=true;drawWho()}toast(`${m.map(x=>x[1]).join('・')} を入れてください`);$(m[0][0])?.focus();return}
   if(!me&&!FB){toast('提出するにはclaude.aiにサインインして開いてください');return}
   /* a report stays in its submitter's document; 監査局 may rewrite it in place */
   const owner=FB?'':S.sid&&S.owner&&(S.owner===me||isAdmin)?S.owner:me;
@@ -741,6 +804,7 @@ function drawLists(){
   const op=GROUPS.filter(x=>x.org);
   $('orgPicks').innerHTML=op.map(x=>`<button type="button" data-pick-f="org" data-v="${esc(x.org)}" aria-pressed="${g===x}">${esc(x.org)}</button>`).join('');
   $('deptPicks').innerHTML=g?g.depts.map(d=>`<button type="button" data-pick-f="dept" data-v="${esc(d)}" aria-pressed="${(S?.dept||'').trim()===d}">${esc(d)}</button>`).join(''):(op.length?'<p class="hint" style="margin:0">団体を選ぶと局のボタンが出ます</p>':'');
+  drawWho();
 }
 $('f').addEventListener('click',e=>{const b=e.target.closest('[data-pick-f]');if(!b)return;const el=$(b.dataset.pickF);el.value=b.dataset.v;el.dispatchEvent(new Event('input',{bubbles:true}))});
 function card(r){
@@ -833,7 +897,7 @@ $('dDel').onclick=async()=>{
   catch{toast('削除できませんでした。削除できるのは監査局（編集者）だけです')}
   finally{dBusy=false}
 };
-$('dEdit').onclick=()=>{if(!cur)return;S={...clean(cur),sid:cur.id,owner:cur.owner,sentAt:cur.sentAt};if(!S.dates.length)S.dates=[{d:'',t:''}];fill();$('dlg').close();location.hash='write';toast('編集に読み込みました。直して「修正して再提出」を押してください')};
+$('dEdit').onclick=()=>{if(!cur)return;REG=OV=false;S={...clean(cur),sid:cur.id,owner:cur.owner,sentAt:cur.sentAt};if(!S.dates.length)S.dates=[{d:'',t:''}];fill();$('dlg').close();location.hash='write';toast('編集に読み込みました。直して「修正して再提出」を押してください')};
 $('dDocx').onclick=()=>cur&&saveFile(docx([cur]),fname(cur));
 
 /* dept list (監査局 only) */
@@ -1033,9 +1097,12 @@ if(SOLO)$('listMsg').textContent='このページでは提出一覧を使えま�
 
 /* ---------- boot ---------- */
 const start=d=>{
-  const saved=d&&d.dates?d:load(KEY,null);
-  S=clean(saved||sample);
-  if(!saved)S.dates=[{d:tomorrow(),t:''}];
+  let saved=d&&d.dates?d:load(KEY,null);
+  /* the old first screen came filled with a made-up example; never carry that into a real report */
+  if(saved&&saved.name===sample.name&&saved.act===sample.act)saved=null;
+  /* a report sent on an earlier day is finished: open a new one with the registered values */
+  if(saved&&saved.sentAt&&iso(new Date(saved.sentAt))<today())saved={...clean(sample),...pick4(PROF||saved),toOrg:saved.toOrg||sample.toOrg,toDept:saved.toDept||sample.toDept,act:'',place:'',dates:[]};
+  S=clean(saved||{...sample,...pick4(PROF),act:'',place:'',dates:[]});
   if(!S.dates.length)S.dates=[{d:'',t:''}];
   if(SOLO){document.documentElement.classList.add('solo');$('crumb').hidden=true;$('sub').textContent='入力するだけで、監査局へ出す活動報告書（Word）ができあがります';setGroups(DEFAULT_GROUPS);$('bSubmit').textContent='Wordで保存';document.querySelector('.steps li:nth-child(3)').lastChild.textContent='いちばん下の「Wordで保存」を押す'}
   fill();drawList();route();
