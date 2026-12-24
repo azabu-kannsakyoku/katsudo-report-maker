@@ -397,6 +397,7 @@ dialog::backdrop{background:#0b0c0ccc}
     <div class="g">
       <label><span>何をするか（活動名） <em>必須</em></span><input id="act" placeholder="例：局会議"></label>
       <label><span>場所 <em>必須</em></span><input id="place" placeholder="例：会議室"></label>
+      <label><span>参加人数 <em>必須</em></span><input id="num" placeholder="例：10名"></label>
     </div>
     <p class="sub2">いつ <em>必須</em>　<small class="hint">複数日のときは「＋ 日程を追加」</small></p>
     <div id="dates"></div>
@@ -407,7 +408,7 @@ dialog::backdrop{background:#0b0c0ccc}
     <div class="g" style="margin-top:12px">
       <label><span>実施責任者（空欄なら上の氏名）</span><input id="lead"></label>
     </div>
-    <p class="sub2">項目を足す（例：参加人数／10名、費用／各自負担）</p>
+    <p class="sub2">項目を足す（例：費用／各自負担、持ち物／筆記用具）</p>
     <div id="extras"></div>
     <button type="button" class="add" id="addExtra">＋ 項目を追加</button>
     <label style="margin-top:14px"><span>補足（自由に書けます）</span><textarea id="note" placeholder="例：解散は21時を予定している"></textarea></label>
@@ -601,7 +602,7 @@ function lines(s){
   if(own&&act&&!own.includes(act))P('活動名：'+act,'b');
   s.dates.map(x=>[day(x.d),x.t.trim()].filter(Boolean).join('　')).filter(Boolean).forEach(t=>P(t,'b'));
   if(v('place'))P('場所：'+v('place'),'b');
-  s.extras.forEach(x=>{const k=x.k.trim(),t=x.v.trim();if(k||t)P(k&&t?k+'：'+t:k||t,'b')});
+  s.extras.forEach(x=>{const k=x.k.trim(),t=x.v.trim();if(t||k&&k!=='参加人数')P(k&&t?k+'：'+t:k||t,'b')});
   v('note').split('\n').map(t=>t.trim()).filter(Boolean).forEach((t,i)=>P((i?'':'備考：')+t,'b'));
   const lead=v('lead')||v('name');
   if(lead)P('実施責任者：'+lead,'e');
@@ -614,7 +615,9 @@ const paperHTML=s=>lines(s).map(l=>`<p class="p${l.a}">${esc(l.t)}</p>`).join(''
 /* ---------- write view ---------- */
 let tried=false;
 const REQ=[['org','団体名'],['dept','局名'],['name','氏名'],['act','活動名'],['place','場所']];
-const missing=()=>{const m=REQ.filter(([k])=>!S[k].trim());if(!S.dates.some(x=>x.d))m.push(['d0','日程']);return m};
+/* 参加人数 is required; it is stored as the extra item of that name, so stored reports and the database rules keep their shape */
+const NUM='参加人数',numItem=()=>S.extras.find(x=>x.k.trim()===NUM);
+const missing=()=>{const m=REQ.filter(([k])=>!S[k].trim());if(!numItem()?.v.trim())m.push(['num',NUM]);if(!S.dates.some(x=>x.d))m.push(['d0','日程']);return m};
 function drawNeed(){
   const m=missing(),el=$('need');
   el.className='need'+(m.length?'':' ok');
@@ -622,7 +625,7 @@ function drawNeed(){
   document.querySelectorAll('#f input.miss').forEach(i=>i.classList.remove('miss'));
   if(tried)m.forEach(([k])=>$(k)?.classList.add('miss'));
 }
-function render(){$('paper').innerHTML=paperHTML(S);if(!REG)store(KEY,S);drawSent();drawNeed();drawLists()}
+function render(){if(document.activeElement!==$('num'))$('num').value=numItem()?.v??'';$('paper').innerHTML=paperHTML(S);if(!REG)store(KEY,S);drawSent();drawNeed();drawLists()}
 function drawSent(){
   const el=$('sent'),set=(c,h,t)=>{el.className='sent '+c;el.innerHTML=`<div><b>${esc(h)}</b>${esc(t)}</div>`};
   if(SOLO){set('','報告書を作ってWordで保存します','欄を埋めると右の見本ができあがります。いちばん下の「Wordで保存」を押して、できたファイルを監査局へ提出してください。');return}
@@ -635,16 +638,20 @@ function drawSent(){
 }
 function rows(){
   $('dates').innerHTML=S.dates.map((x,i)=>`<div class="row"><label><span>日付</span><input type="date" id="d${i}" data-k="dates" data-i="${i}" data-f="d" value="${esc(x.d)}"></label><label><span>時間（任意）</span><input id="dt${i}" data-k="dates" data-i="${i}" data-f="t" placeholder="例：18:00〜20:00" value="${esc(x.t)}"></label><button type="button" data-del="dates" data-i="${i}" aria-label="この日程を削除">×</button></div>`).join('');
-  $('extras').innerHTML=S.extras.map((x,i)=>`<div class="row kv"><label><span>項目名</span><input id="ek${i}" data-k="extras" data-i="${i}" data-f="k" placeholder="例：参加人数" value="${esc(x.k)}"></label><label><span>内容</span><input id="ev${i}" data-k="extras" data-i="${i}" data-f="v" placeholder="例：10名" value="${esc(x.v)}"></label><button type="button" data-del="extras" data-i="${i}" aria-label="この項目を削除">×</button></div>`).join('');
+  const nx=numItem();
+  $('extras').innerHTML=S.extras.map((x,i)=>x===nx?'':`<div class="row kv"><label><span>項目名</span><input id="ek${i}" data-k="extras" data-i="${i}" data-f="k" placeholder="例：費用" value="${esc(x.k)}"></label><label><span>内容</span><input id="ev${i}" data-k="extras" data-i="${i}" data-f="v" placeholder="例：各自負担" value="${esc(x.v)}"></label><button type="button" data-del="extras" data-i="${i}" aria-label="この項目を削除">×</button></div>`).join('');
 }
-function fill(){FIELDS.forEach(k=>$(k).value=S[k]??'');rows();render()}
+function fill(){FIELDS.forEach(k=>$(k).value=S[k]??'');$('num').value=numItem()?.v??'';rows();render()}
 
 $('f').addEventListener('input',e=>{
   const el=e.target;
   if(el.dataset.k)S[el.dataset.k][+el.dataset.i][el.dataset.f]=el.value;
+  else if(el.id==='num'){const x=numItem();x?x.v=el.value:S.extras.unshift({k:NUM,v:el.value})}
   else if(FIELDS.includes(el.id))S[el.id]=el.value;
   render();
 });
+/* a bare number gets its unit */
+$('num').addEventListener('change',e=>{const x=numItem();if(x&&/^[0-9０-９]+$/.test(x.v.trim())){x.v=x.v.trim()+'名';e.target.value=x.v;render()}});
 $('f').addEventListener('submit',e=>e.preventDefault());
 $('f').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;S[b.dataset.del].splice(+b.dataset.i,1);rows();render()});
 $('addDate').onclick=()=>{S.dates.push({d:'',t:''});rows();render();$('d'+(S.dates.length-1)).focus()};
